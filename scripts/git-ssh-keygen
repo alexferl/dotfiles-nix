@@ -1,0 +1,21 @@
+#!/bin/sh
+if [ "$1" = "-Y" ] && [ "$2" = "sign" ] && [ -w /dev/tty ]; then
+  key=""
+  prev=""
+  for arg in "$@"; do
+    if [ "$prev" = "-f" ]; then
+      key="$arg"
+      break
+    fi
+    prev="$arg"
+  done
+  fp=$(/opt/homebrew/bin/ssh-keygen -lf "$key" 2>/dev/null | awk '{print $2}')
+  printf "Confirm user presence for key ED25519-SK %s\n" "$fp" > /dev/tty
+  SSH_AUTH_SOCK="" /opt/homebrew/bin/ssh-keygen "$@"
+  rc=$?
+  if [ $rc -eq 0 ]; then
+    printf "User presence confirmed\n" > /dev/tty
+  fi
+  exit $rc
+fi
+SSH_AUTH_SOCK="" exec /opt/homebrew/bin/ssh-keygen "$@"
