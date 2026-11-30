@@ -11,6 +11,43 @@
   let
     configuration = { pkgs, ... }: {
       environment = {
+        etc = {
+          "ssh/allowed_signers".text = ''
+            me@alexferl.com sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIPCEopBzP8sJjrr1hyoceu0ce2VOtYn0gYfHG0mpZEyzAAAABHNzaDo= yubikey-36842188
+            me@alexferl.com sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIKbQRohWxlmODtxTaRzQziAky6kBTu57UHG5LGXwEVEuAAAABHNzaDo= yubikey-23590280
+            alex@pennyworks.com sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIPCEopBzP8sJjrr1hyoceu0ce2VOtYn0gYfHG0mpZEyzAAAABHNzaDo= yubikey-36842188
+            alex@pennyworks.com sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIKbQRohWxlmODtxTaRzQziAky6kBTu57UHG5LGXwEVEuAAAABHNzaDo= yubikey-23590280
+          '';
+
+          "gitconfig".text = ''
+            [user]
+              name = alexferl
+              email = me@alexferl.com
+              signingkey = /Users/alex/.ssh/id_ed25519_sk_36842188.pub
+
+            [gpg]
+              format = ssh
+
+            [gpg "ssh"]
+              program = /opt/homebrew/bin/ssh-keygen
+              allowedSignersFile = /etc/ssh/allowed_signers
+
+            [commit]
+              gpgsign = true
+
+            [tag]
+              gpgsign = true
+
+            [includeIf "gitdir:~/work/"]
+              path = /etc/gitconfig-work
+          '';
+
+          "gitconfig-work".text = ''
+            [user]
+              email = alex@pennyworks.com
+          '';
+        };
+
         extraInit = ''
           source "/opt/homebrew/Caskroom/gcloud-cli/latest/google-cloud-sdk/path.zsh.inc"
           source "/opt/homebrew/Caskroom/gcloud-cli/latest/google-cloud-sdk/completion.zsh.inc"
@@ -79,6 +116,7 @@
           "htop"
           "httpie"
           "jq"
+          "libfido2"
           "libmagic"
           "libpq"
           "llvm"
@@ -183,12 +221,29 @@
       };
 
       programs = {
-        zsh = {
-          # Enable zsh completion for all interactive zsh shells.
-          enableCompletion = true;
+        ssh = {
+          extraConfig = ''
+            Include /Users/alex/.orbstack/ssh/config
 
-          # Enable zsh-syntax-highlighting.
+            Host *
+              IdentityAgent none
+              IdentityFile ~/.ssh/id_ed25519_sk_36842188
+              IdentityFile ~/.ssh/id_ed25519_sk_23590280
+              IdentityFile ~/.ssh/id_rsa
+          '';
+        };
+        zsh = {
+          enableCompletion = true;
           enableSyntaxHighlighting = true;
+          interactiveShellInit = ''
+            yubikey-sign() {
+              case "$1" in
+                primary|1) git config --global user.signingkey /Users/alex/.ssh/id_ed25519_sk_36842188.pub ;;
+                backup|2)  git config --global user.signingkey /Users/alex/.ssh/id_ed25519_sk_23590280.pub ;;
+                *)         echo "Usage: yubikey-sign [primary|backup]" ;;
+              esac
+            }
+          '';
         };
       };
 
