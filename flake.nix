@@ -5,49 +5,14 @@
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
     nix-darwin.url = "github:nix-darwin/nix-darwin/master";
     nix-darwin.inputs.nixpkgs.follows = "nixpkgs";
+    home-manager.url = "github:nix-community/home-manager";
+    home-manager.inputs.nixpkgs.follows = "nixpkgs";
   };
 
-  outputs = inputs@{ self, nix-darwin, nixpkgs }:
+  outputs = inputs@{ self, nix-darwin, nixpkgs, home-manager }:
   let
     configuration = { pkgs, ... }: {
       environment = {
-        etc = {
-          "ssh/allowed_signers".text = ''
-            me@alexferl.com sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIPCEopBzP8sJjrr1hyoceu0ce2VOtYn0gYfHG0mpZEyzAAAABHNzaDo= yubikey-36842188
-            me@alexferl.com sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIKbQRohWxlmODtxTaRzQziAky6kBTu57UHG5LGXwEVEuAAAABHNzaDo= yubikey-23590280
-            alex@pennyworks.com sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIPCEopBzP8sJjrr1hyoceu0ce2VOtYn0gYfHG0mpZEyzAAAABHNzaDo= yubikey-36842188
-            alex@pennyworks.com sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIKbQRohWxlmODtxTaRzQziAky6kBTu57UHG5LGXwEVEuAAAABHNzaDo= yubikey-23590280
-          '';
-
-          "gitconfig".text = ''
-            [user]
-              name = alexferl
-              email = me@alexferl.com
-              signingkey = /Users/alex/.ssh/id_ed25519_sk_36842188.pub
-
-            [gpg]
-              format = ssh
-
-            [gpg "ssh"]
-              program = /opt/homebrew/bin/ssh-keygen
-              allowedSignersFile = /etc/ssh/allowed_signers
-
-            [commit]
-              gpgsign = true
-
-            [tag]
-              gpgsign = true
-
-            [includeIf "gitdir:~/work/"]
-              path = /etc/gitconfig-work
-          '';
-
-          "gitconfig-work".text = ''
-            [user]
-              email = alex@pennyworks.com
-          '';
-        };
-
         extraInit = ''
           source "/opt/homebrew/Caskroom/gcloud-cli/latest/google-cloud-sdk/path.zsh.inc"
           source "/opt/homebrew/Caskroom/gcloud-cli/latest/google-cloud-sdk/completion.zsh.inc"
@@ -81,6 +46,12 @@
         systemPackages =
           [
             pkgs.oh-my-zsh
+            (pkgs.writeShellScriptBin "git-ssh-keygen" ''
+              if [ "$1" = "-Y" ] && [ "$2" = "sign" ] && [ -w /dev/tty ]; then
+                printf "Confirm user presence for key ED25519-SK\n" > /dev/tty
+              fi
+              SSH_AUTH_SOCK="" exec /opt/homebrew/bin/ssh-keygen "$@"
+            '')
           ];
       };
 
@@ -235,15 +206,15 @@
         zsh = {
           enableCompletion = true;
           enableSyntaxHighlighting = true;
-          interactiveShellInit = ''
-            yubikey-sign() {
-              case "$1" in
-                primary|1) git config --global user.signingkey /Users/alex/.ssh/id_ed25519_sk_36842188.pub ;;
-                backup|2)  git config --global user.signingkey /Users/alex/.ssh/id_ed25519_sk_23590280.pub ;;
-                *)         echo "Usage: yubikey-sign [primary|backup]" ;;
-              esac
-            }
-          '';
+        interactiveShellInit = ''
+          yubikey-sign() {
+            case "$1" in
+              primary|1) printf '[user]\n  signingkey = /Users/alex/.ssh/id_ed25519_sk_36842188\n' > ~/.gitconfig-signing ;;
+              backup|2)  printf '[user]\n  signingkey = /Users/alex/.ssh/id_ed25519_sk_23590280\n' > ~/.gitconfig-signing ;;
+              *)         echo "Usage: yubikey-sign [primary|backup]" ;;
+            esac
+          }
+        '';
         };
       };
 
@@ -257,6 +228,11 @@
           allowSignedApp = true;
           blockAllIncoming = true;
         };
+      };
+
+      users.users.alex = {
+        name = "alex";
+        home = "/Users/alex";
       };
 
       system = {
@@ -368,6 +344,60 @@
     darwinConfigurations."mac-10" = nix-darwin.lib.darwinSystem {
       modules = [
         configuration
+                home-manager.darwinModules.home-manager
+                {
+                  home-manager.useGlobalPkgs = true;
+                  home-manager.useUserPackages = true;
+                  home-manager.users.alex = { pkgs, ... }: {
+                    home.stateVersion = "24.11"; # Match your initial Home Manager release
+                    home.enableNixpkgsReleaseCheck = false;
+
+                    home.file.".ssh/allowed_signers".text = ''
+                      me@alexferl.com sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIPCEopBzP8sJjrr1hyoceu0ce2VOtYn0gYfHG0mpZEyzAAAABHNzaDo= yubikey-36842188
+                      me@alexferl.com sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIKbQRohWxlmODtxTaRzQziAky6kBTu57UHG5LGXwEVEuAAAABHNzaDo= yubikey-23590280
+                      alex@pennyworks.com sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIPCEopBzP8sJjrr1hyoceu0ce2VOtYn0gYfHG0mpZEyzAAAABHNzaDo= yubikey-36842188
+                      alex@pennyworks.com sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIKbQRohWxlmODtxTaRzQziAky6kBTu57UHG5LGXwEVEuAAAABHNzaDo= yubikey-23590280
+                    '';
+
+                    programs.git = {
+                      enable = true;
+
+                      signing = {
+                        key = "/Users/alex/.ssh/id_ed25519_sk_36842188";
+                        signByDefault = true;
+                      };
+
+                      settings = {
+                        user = {
+                          name = "alexferl";
+                          email = "me@alexferl.com";
+                        };
+                        gpg = {
+                          format = "ssh";
+                          ssh = {
+                            program = "/run/current-system/sw/bin/git-ssh-keygen";
+                            allowedSignersFile = "/Users/alex/.ssh/allowed_signers";
+                          };
+                        };
+                        tag.gpgsign = true;
+                      };
+
+                      includes = [
+                        {
+                          condition = "gitdir:~/work/";
+                          contents = {
+                            user.email = "alex@pennyworks.com";
+                          };
+                        }
+                        {
+                          path = "~/.gitconfig-signing";
+                        }
+                      ];
+                    };
+
+                  };
+                }
+
       ];
     };
   };
