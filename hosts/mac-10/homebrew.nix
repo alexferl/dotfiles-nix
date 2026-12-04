@@ -11,7 +11,6 @@
 
     brews = [
       "aria2"
-      "cloudflared"
       "coreutils"
       "curl"
       "ffmpeg"
@@ -36,7 +35,6 @@
       "neovim"
       "node"
       "odin"
-      "openjdk@21"
       "openssh"
       "pinentry-mac"
       "pnpm"
