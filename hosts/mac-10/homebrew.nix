@@ -17,6 +17,7 @@
       "flatbuffers"
       "gdtoolkit"
       "glab"
+      "gh"
       "gnu-getopt"
       "gnu-sed"
       "gnu-tar"
