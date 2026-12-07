@@ -33,6 +33,7 @@
       };
       tag.gpgsign = true;
       push.autoSetupRemote = true;
+      pull.rebase = false;
     };
 
     includes = [
