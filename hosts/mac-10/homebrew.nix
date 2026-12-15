@@ -45,6 +45,7 @@
       "rust"
       "ssh-copy-id"
       "tree"
+      "typescript"
       "uv"
       "watch"
       "wget"
