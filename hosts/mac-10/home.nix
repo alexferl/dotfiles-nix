@@ -34,6 +34,7 @@
       tag.gpgsign = true;
       push.autoSetupRemote = true;
       pull.rebase = false;
+      init.defaultBranch = "master";
     };
 
     includes = [
